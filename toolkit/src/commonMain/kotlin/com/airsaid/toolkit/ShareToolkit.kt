@@ -28,11 +28,27 @@ sealed interface ShareContent {
   ) : ShareContent
 
   /**
+   * Image content resolved from [ContentSource].
+   */
+  data class ImageSource(
+    val source: ContentSource,
+    val resolveOptions: ContentResolveOptions = ContentResolveOptions(),
+  ) : ShareContent
+
+  /**
    * File content described by URI string.
    */
   data class File(
     val uri: String,
     val mimeType: String? = null,
+  ) : ShareContent
+
+  /**
+   * File content resolved from [ContentSource].
+   */
+  data class FileSource(
+    val source: ContentSource,
+    val resolveOptions: ContentResolveOptions = ContentResolveOptions(),
   ) : ShareContent
 
   /**
@@ -85,6 +101,9 @@ enum class ShareFailureReason {
   FILE_NOT_FOUND,
   FILE_ACCESS_DENIED,
   FILE_WRITE_FAILED,
+  UNSUPPORTED_SOURCE,
+  NETWORK_FAILED,
+  TOO_LARGE,
   NO_PRESENTER,
   NO_TARGET,
   PRESENTATION_FAILED,
@@ -106,10 +125,12 @@ enum class ShareExcludedActivity {
  *
  * @property title Optional chooser title (Android).
  * @property excludedActivities Excluded activity types (iOS).
+ * @property subject Optional subject for targets that support it.
  */
 data class ShareOptions(
   val title: String? = null,
   val excludedActivities: List<ShareExcludedActivity> = emptyList(),
+  val subject: String? = null,
 )
 
 /**
@@ -160,6 +181,17 @@ interface ShareToolkit {
   }
 
   /**
+   * Shares image content from [source].
+   */
+  suspend fun shareImage(
+    source: ContentSource,
+    options: ShareOptions = ShareOptions(),
+    resolveOptions: ContentResolveOptions = ContentResolveOptions(),
+  ): ShareResult {
+    return share(listOf(ShareContent.ImageSource(source, resolveOptions)), options)
+  }
+
+  /**
    * Shares multiple image bytes with the same mime type.
    */
   suspend fun shareImages(
@@ -182,6 +214,17 @@ interface ShareToolkit {
     options: ShareOptions = ShareOptions(),
   ): ShareResult {
     return share(listOf(ShareContent.File(uri, mimeType)), options)
+  }
+
+  /**
+   * Shares file content from [source].
+   */
+  suspend fun shareFile(
+    source: ContentSource,
+    options: ShareOptions = ShareOptions(),
+    resolveOptions: ContentResolveOptions = ContentResolveOptions(),
+  ): ShareResult {
+    return share(listOf(ShareContent.FileSource(source, resolveOptions)), options)
   }
 
   /**

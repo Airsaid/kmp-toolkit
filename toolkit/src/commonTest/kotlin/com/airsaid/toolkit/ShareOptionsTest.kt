@@ -14,6 +14,7 @@ class ShareOptionsTest {
 
     assertEquals(null, options.title)
     assertTrue(options.excludedActivities.isEmpty())
+    assertEquals(null, options.subject)
   }
 
   @Test
@@ -23,6 +24,26 @@ class ShareOptionsTest {
 
     assertEquals(ShareFailureReason.FILE_NOT_FOUND, result.reason)
     assertEquals(cause, result.cause)
+  }
+
+  @Test
+  fun addedFailureReasonsAreAvailable() {
+    assertEquals(ShareFailureReason.UNSUPPORTED_SOURCE, ShareFailureReason.valueOf("UNSUPPORTED_SOURCE"))
+    assertEquals(ShareFailureReason.NETWORK_FAILED, ShareFailureReason.valueOf("NETWORK_FAILED"))
+    assertEquals(ShareFailureReason.TOO_LARGE, ShareFailureReason.valueOf("TOO_LARGE"))
+  }
+
+  @Test
+  fun subjectDoesNotChangeExistingOptionOrder() {
+    val options = ShareOptions(
+      title = "Share",
+      excludedActivities = listOf(ShareExcludedActivity.MAIL),
+      subject = "Subject",
+    )
+
+    assertEquals("Share", options.title)
+    assertEquals(listOf(ShareExcludedActivity.MAIL), options.excludedActivities)
+    assertEquals("Subject", options.subject)
   }
 
   @Test
@@ -37,6 +58,13 @@ class ShareOptionsTest {
 
     toolkit.shareFileForTest("/tmp/file.txt", "text/plain")
     assertEquals(listOf(ShareContent.File("/tmp/file.txt", "text/plain")), toolkit.lastContents)
+
+    val source = ContentSource.Url("https://example.com/image.png", mimeType = "image/png")
+    toolkit.shareImageSourceForTest(source)
+    assertEquals(ShareContent.ImageSource(source), toolkit.lastContents.single())
+
+    toolkit.shareFileSourceForTest(source)
+    assertEquals(ShareContent.FileSource(source), toolkit.lastContents.single())
   }
 
   @Test
@@ -67,6 +95,14 @@ class ShareOptionsTest {
 
     fun shareFileForTest(uri: String, mimeType: String?) = runBlocking {
       shareFile(uri, mimeType)
+    }
+
+    fun shareImageSourceForTest(source: ContentSource) = runBlocking {
+      shareImage(source)
+    }
+
+    fun shareFileSourceForTest(source: ContentSource) = runBlocking {
+      shareFile(source)
     }
   }
 }

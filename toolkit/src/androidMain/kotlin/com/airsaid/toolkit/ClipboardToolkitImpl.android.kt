@@ -72,32 +72,71 @@ internal class ClipboardToolkitImpl(
   override suspend fun setContents(
     contents: List<ClipboardWriteContent>,
     options: ClipboardWriteOptions,
-  ) {
-    withContext(Dispatchers.IO) {
+  ): ClipboardResult {
+    return withContext(Dispatchers.IO) {
       if (contents.isEmpty()) {
-        clear()
-        return@withContext
+        return@withContext clear()
       }
-      val clipData = buildClipData(contents)
-      clipData.applyOptions(options)
-      clipboardManager.setPrimaryClip(clipData)
+      try {
+        val clipData = buildClipData(contents)
+        clipData.applyOptions(options)
+        clipboardManager.setPrimaryClip(clipData)
+        ClipboardResult.Success
+      } catch (error: SecurityException) {
+        ClipboardResult.Failed(ClipboardFailureReason.ACCESS_DENIED, error)
+      } catch (error: IllegalArgumentException) {
+        ClipboardResult.Failed(ClipboardFailureReason.INVALID_SOURCE, error)
+      } catch (error: IllegalStateException) {
+        ClipboardResult.Failed(ClipboardFailureReason.WRITE_FAILED, error)
+      } catch (error: IOException) {
+        ClipboardResult.Failed(ClipboardFailureReason.WRITE_FAILED, error)
+      }
     }
   }
 
   override suspend fun setText(
     text: String,
     options: ClipboardWriteOptions,
-  ) {
-    setContents(listOf(ClipboardWriteContent.Text(text)), options)
+  ): ClipboardResult {
+    return setContents(listOf(ClipboardWriteContent.Text(text)), options)
   }
 
-  override suspend fun clear() {
-    withContext(Dispatchers.IO) {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        clipboardManager.clearPrimaryClip()
-      } else {
-        val clipData = ClipData.newPlainText(CLIP_LABEL, "")
-        clipboardManager.setPrimaryClip(clipData)
+  override suspend fun setImage(
+    source: ContentSource,
+    options: ClipboardWriteOptions,
+    resolveOptions: ContentResolveOptions,
+  ): ClipboardResult {
+    return when (val result = AndroidContentSourceResolver(context).resolve(source, resolveOptions)) {
+      is ContentResolveResult.Success -> setContents(
+        contents = listOf(
+          ClipboardWriteContent.Image(
+            bytes = result.content.bytes,
+            mimeType = result.content.mimeType,
+          )
+        ),
+        options = options,
+      )
+      is ContentResolveResult.Failed -> ClipboardResult.Failed(
+        reason = result.reason.toClipboardFailureReason(),
+        cause = result.cause,
+      )
+    }
+  }
+
+  override suspend fun clear(): ClipboardResult {
+    return withContext(Dispatchers.IO) {
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          clipboardManager.clearPrimaryClip()
+        } else {
+          val clipData = ClipData.newPlainText(CLIP_LABEL, "")
+          clipboardManager.setPrimaryClip(clipData)
+        }
+        ClipboardResult.Success
+      } catch (error: SecurityException) {
+        ClipboardResult.Failed(ClipboardFailureReason.ACCESS_DENIED, error)
+      } catch (error: IllegalStateException) {
+        ClipboardResult.Failed(ClipboardFailureReason.WRITE_FAILED, error)
       }
     }
   }

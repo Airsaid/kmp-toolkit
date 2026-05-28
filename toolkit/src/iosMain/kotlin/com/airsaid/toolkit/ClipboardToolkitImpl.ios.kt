@@ -69,31 +69,63 @@ internal class ClipboardToolkitImpl : ClipboardToolkit {
   override suspend fun setContents(
     contents: List<ClipboardWriteContent>,
     options: ClipboardWriteOptions,
-  ) {
-    withContext(Dispatchers.Default) {
+  ): ClipboardResult {
+    return withContext(Dispatchers.Default) {
       if (contents.isEmpty()) {
-        clear()
-        return@withContext
+        return@withContext clear()
       }
-      val items = contents.mapNotNull { buildPasteboardItem(it) }
-      if (items.isEmpty()) {
-        clear()
-        return@withContext
+      try {
+        val items = contents.mapNotNull { buildPasteboardItem(it) }
+        if (items.isEmpty()) {
+          return@withContext ClipboardResult.Failed(ClipboardFailureReason.INVALID_SOURCE)
+        }
+        pasteboard.items = items
+        ClipboardResult.Success
+      } catch (error: IllegalArgumentException) {
+        ClipboardResult.Failed(ClipboardFailureReason.INVALID_SOURCE, error)
+      } catch (error: IllegalStateException) {
+        ClipboardResult.Failed(ClipboardFailureReason.WRITE_FAILED, error)
       }
-      pasteboard.items = items
     }
   }
 
   override suspend fun setText(
     text: String,
     options: ClipboardWriteOptions,
-  ) {
-    setContents(listOf(ClipboardWriteContent.Text(text)), options)
+  ): ClipboardResult {
+    return setContents(listOf(ClipboardWriteContent.Text(text)), options)
   }
 
-  override suspend fun clear() {
-    withContext(Dispatchers.Default) {
-      pasteboard.string = null
+  override suspend fun setImage(
+    source: ContentSource,
+    options: ClipboardWriteOptions,
+    resolveOptions: ContentResolveOptions,
+  ): ClipboardResult {
+    return when (val result = IosContentSourceResolver().resolve(source, resolveOptions)) {
+      is ContentResolveResult.Success -> setContents(
+        contents = listOf(
+          ClipboardWriteContent.Image(
+            bytes = result.content.bytes,
+            mimeType = result.content.mimeType,
+          )
+        ),
+        options = options,
+      )
+      is ContentResolveResult.Failed -> ClipboardResult.Failed(
+        reason = result.reason.toClipboardFailureReason(),
+        cause = result.cause,
+      )
+    }
+  }
+
+  override suspend fun clear(): ClipboardResult {
+    return withContext(Dispatchers.Default) {
+      try {
+        pasteboard.string = null
+        ClipboardResult.Success
+      } catch (error: IllegalStateException) {
+        ClipboardResult.Failed(ClipboardFailureReason.WRITE_FAILED, error)
+      }
     }
   }
 

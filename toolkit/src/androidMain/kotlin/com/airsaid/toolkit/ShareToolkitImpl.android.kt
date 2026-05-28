@@ -38,7 +38,7 @@ internal class ShareToolkitImpl(
     }
     val spec = draft.toSpec()
       ?: return ShareResult.Failed(ShareFailureReason.EMPTY_CONTENT)
-    val sendIntent = AndroidShareIntentBuilder.build(context, draft, spec)
+    val sendIntent = AndroidShareIntentBuilder.build(context, draft, spec, options)
 
     return suspendCancellableCoroutine { continuation ->
       val requestId = AndroidShareRequests.register(sendIntent, options.title) { result ->
@@ -261,12 +261,23 @@ private class AndroidShareContentResolver(
             context = context,
             bytes = content.bytes,
             mimeType = content.mimeType,
+            fileNameHint = null,
           ) ?: return AndroidShareResolveResult.Failure(ShareFailureReason.FILE_WRITE_FAILED)
           streams += ShareStream(uri, content.mimeType)
+        }
+        is ShareContent.ImageSource -> {
+          val stream = resolveSource(content.source, content.resolveOptions)
+            ?: return AndroidShareResolveResult.Failure(lastSourceFailureReason, lastSourceFailureCause)
+          streams += stream
         }
         is ShareContent.File -> {
           val stream = resolveFile(content.uri, content.mimeType)
             ?: return AndroidShareResolveResult.Failure(ShareFailureReason.FILE_NOT_FOUND)
+          streams += stream
+        }
+        is ShareContent.FileSource -> {
+          val stream = resolveSource(content.source, content.resolveOptions)
+            ?: return AndroidShareResolveResult.Failure(lastSourceFailureReason, lastSourceFailureCause)
           streams += stream
         }
         is ShareContent.PlatformFile -> {
@@ -290,6 +301,35 @@ private class AndroidShareContentResolver(
       return AndroidShareResolveResult.Failure(ShareFailureReason.EMPTY_CONTENT)
     }
     return AndroidShareResolveResult.Success(draft)
+  }
+
+  private var lastSourceFailureReason: ShareFailureReason = ShareFailureReason.INVALID_CONTENT
+  private var lastSourceFailureCause: Throwable? = null
+
+  private suspend fun resolveSource(
+    source: ContentSource,
+    options: ContentResolveOptions,
+  ): ShareStream<Uri>? {
+    return when (val result = AndroidContentSourceResolver(context).resolve(source, options)) {
+      is ContentResolveResult.Success -> {
+        val uri = ShareFileStore.writeBytes(
+          context = context,
+          bytes = result.content.bytes,
+          mimeType = result.content.mimeType,
+          fileNameHint = result.content.fileNameHint,
+        ) ?: run {
+          lastSourceFailureReason = ShareFailureReason.FILE_WRITE_FAILED
+          lastSourceFailureCause = null
+          return null
+        }
+        ShareStream(uri, result.content.mimeType)
+      }
+      is ContentResolveResult.Failed -> {
+        lastSourceFailureReason = result.reason.toShareFailureReason()
+        lastSourceFailureCause = result.cause
+        null
+      }
+    }
   }
 
   private fun resolveFile(
@@ -332,6 +372,7 @@ private object AndroidShareIntentBuilder {
     context: Context,
     draft: ShareRequestDraft<Uri>,
     spec: ShareRequestSpec,
+    options: ShareOptions,
   ): Intent {
     return Intent(
       if (spec.action == ShareSendAction.Multiple) {
@@ -343,6 +384,9 @@ private object AndroidShareIntentBuilder {
       type = spec.mimeType
       if (spec.text != null) {
         putExtra(Intent.EXTRA_TEXT, spec.text)
+      }
+      if (!options.subject.isNullOrBlank()) {
+        putExtra(Intent.EXTRA_SUBJECT, options.subject)
       }
       if (draft.streams.isNotEmpty()) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -398,13 +442,17 @@ private object ShareFileStore {
   fun writeBytes(
     context: Context,
     bytes: ByteArray,
-    mimeType: String,
+    mimeType: String?,
+    fileNameHint: String?,
   ): Uri? {
     if (bytes.isEmpty()) return null
-    val extension = ShareMimeTypes.extensionFrom(mimeType)
+    val extension = ShareMimeTypes.extensionFrom(
+      mimeType,
+      fileNameHint?.substringAfterLast('.', missingDelimiterValue = "")?.ifBlank { "bin" } ?: "bin",
+    )
     return try {
       cleanupExpiredFiles(context)
-      val file = createTargetFile(context, extension)
+      val file = createTargetFile(context, extension, fileNameHint)
       file.outputStream().use { it.write(bytes) }
       buildFileUri(context, file)
     } catch (_: IOException) {
@@ -445,7 +493,7 @@ private object ShareFileStore {
     mimeType: String?,
   ): Uri? {
     val extension = ShareMimeTypes.extensionFrom(mimeType, file.extension.ifBlank { "bin" })
-    val target = createTargetFile(context, extension)
+    val target = createTargetFile(context, extension, file.name)
     file.inputStream().use { input ->
       target.outputStream().use { output ->
         input.copyTo(output)
@@ -464,10 +512,18 @@ private object ShareFileStore {
     }
   }
 
-  private fun createTargetFile(context: Context, extension: String): File {
+  private fun createTargetFile(
+    context: Context,
+    extension: String,
+    fileNameHint: String? = null,
+  ): File {
     val dir = cacheDir(context)
     if (!dir.exists()) {
       dir.mkdirs()
+    }
+    val safeHint = fileNameHint.sanitizeFileName(extension)
+    if (!safeHint.isNullOrBlank()) {
+      return File(dir, "${UUID.randomUUID()}_$safeHint")
     }
     return File.createTempFile("share_", ".$extension", dir)
   }
@@ -482,6 +538,22 @@ private object ShareFileStore {
       "${context.packageName}.toolkit-clipboard",
       file,
     )
+  }
+}
+
+private fun String?.sanitizeFileName(fallbackExtension: String): String {
+  val fallback = "share.$fallbackExtension"
+  val value = this?.trim()
+    ?.substringAfterLast('/')
+    ?.substringAfterLast('\\')
+    ?.filter { char -> char.isLetterOrDigit() || char == '.' || char == '_' || char == '-' }
+    ?.take(120)
+    ?.ifBlank { fallback }
+    ?: fallback
+  return if (value.substringAfterLast('.', missingDelimiterValue = "").isBlank()) {
+    "$value.$fallbackExtension"
+  } else {
+    value
   }
 }
 

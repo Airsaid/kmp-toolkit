@@ -138,7 +138,7 @@ println(device.cpu.coreCount)
 val clipboard = Toolkit.clipboard()
 
 scope.launch {
-  clipboard.setText("hello")
+  val textResult = clipboard.setText("hello")
 
   clipboard.setContents(
     listOf(
@@ -151,13 +151,18 @@ scope.launch {
     )
   )
 
+  val imageResult = clipboard.setImage(
+    ContentSource.Url(
+      url = "https://example.com/image.png",
+      mimeType = "image/png",
+      fileNameHint = "image.png",
+    )
+  )
+
   val snapshot = clipboard.getSnapshot()
   val text = clipboard.getText()
   val hasText = clipboard.hasText()
-  val imageBytes = snapshot.contents
-    .filterIsInstance<ClipboardContent.Image>()
-    .firstOrNull()
-    ?.let { clipboard.readImageBytes(it) }
+  val image = clipboard.readFirstImage()
 
   clipboard.clear()
 }
@@ -169,6 +174,7 @@ scope.launch {
 }
 ```
 
+剪贴板写入会返回 `ClipboardResult.Success` 或 `ClipboardResult.Failed(reason, cause)`。
 在 Android 上复制敏感内容时，可传入 `ClipboardWriteOptions(isSensitive = true)` 以在支持的平台隐藏系统剪贴板预览。
 
 Android 剪贴板与文件类分享会使用基于接入方应用 id 的 `FileProvider` authority：`${applicationId}.toolkit-clipboard`。
@@ -319,7 +325,10 @@ val shareToolkit = Toolkit.share()
 
 val textResult = shareToolkit.shareText(
   text = "hello",
-  options = ShareOptions(title = "Share"),
+  options = ShareOptions(
+    title = "Share",
+    subject = "Greeting",
+  ),
 )
 
 val urlResult = shareToolkit.shareUrl(
@@ -331,19 +340,36 @@ val result = shareToolkit.share(
   contents = listOf(
     ShareContent.Text("hello"),
     ShareContent.Url("https://example.com"),
+    ShareContent.ImageSource(
+      ContentSource.Url(
+        url = "https://example.com/image.png",
+        mimeType = "image/png",
+        fileNameHint = "image.png",
+      )
+    ),
   ),
   options = ShareOptions(
     title = "Share",
+    subject = "Shared content",
     excludedActivities = listOf(
       ShareExcludedActivity.COPY_TO_PASTEBOARD,
     ),
   ),
 )
+
+val fileResult = shareToolkit.shareFile(
+  source = ContentSource.FilePath(
+    path = "/tmp/report.pdf",
+    mimeType = "application/pdf",
+    fileNameHint = "report.pdf",
+  ),
+  options = ShareOptions(title = "Share report"),
+)
 ```
 
 `ShareResult.Completed` 表示平台确认完成或用户选择了分享目标。Android 侧仅表示用户选择了目标应用，不保证接收方一定完成发送或保存。`ShareResult.Cancelled` 表示平台确认用户取消，`ShareResult.Failed` 表示分享面板未能成功调起。
 
-`ShareOptions.title` 会作为 Android chooser 标题使用。`excludedActivities` 会映射到 iOS 分享面板排除项。现有字符串路径和 URI 仍可通过 `ShareContent.File` 分享；`FileToolkit` 返回的文件可通过 `ShareContent.PlatformFile` 或 `shareFile(file = platformFile)` 分享。
+`ShareOptions.title` 会作为 Android chooser 标题使用。`ShareOptions.subject` 会传给支持 subject 的 Android 分享目标。`excludedActivities` 会映射到 iOS 分享面板排除项。现有字符串路径和 URI 仍可通过 `ShareContent.File` 分享；`FileToolkit` 返回的文件可通过 `ShareContent.PlatformFile` 或 `shareFile(file = platformFile)` 分享。当希望 toolkit 在分享前解析内容时，可将 `ContentSource.Url`、`ContentSource.FilePath`、`ContentSource.Uri` 或 `ContentSource.PlatformFile` 搭配 `ImageSource` / `FileSource` 使用。
 
 ## 文件选择与保存
 

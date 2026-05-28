@@ -138,7 +138,7 @@ Use `Toolkit.clipboard()` to read, write, clear, and observe clipboard contents.
 val clipboard = Toolkit.clipboard()
 
 scope.launch {
-  clipboard.setText("hello")
+  val textResult = clipboard.setText("hello")
 
   clipboard.setContents(
     listOf(
@@ -151,13 +151,18 @@ scope.launch {
     )
   )
 
+  val imageResult = clipboard.setImage(
+    ContentSource.Url(
+      url = "https://example.com/image.png",
+      mimeType = "image/png",
+      fileNameHint = "image.png",
+    )
+  )
+
   val snapshot = clipboard.getSnapshot()
   val text = clipboard.getText()
   val hasText = clipboard.hasText()
-  val imageBytes = snapshot.contents
-    .filterIsInstance<ClipboardContent.Image>()
-    .firstOrNull()
-    ?.let { clipboard.readImageBytes(it) }
+  val image = clipboard.readFirstImage()
 
   clipboard.clear()
 }
@@ -169,6 +174,7 @@ scope.launch {
 }
 ```
 
+Clipboard writes return `ClipboardResult.Success` or `ClipboardResult.Failed(reason, cause)`.
 Set `ClipboardWriteOptions(isSensitive = true)` when copying sensitive content on Android to hide system clipboard previews where supported.
 
 Android clipboard and file-backed sharing use a `FileProvider` authority based on the consuming app id: `${applicationId}.toolkit-clipboard`.
@@ -323,7 +329,10 @@ val shareToolkit = Toolkit.share()
 
 val textResult = shareToolkit.shareText(
   text = "hello",
-  options = ShareOptions(title = "Share"),
+  options = ShareOptions(
+    title = "Share",
+    subject = "Greeting",
+  ),
 )
 
 val urlResult = shareToolkit.shareUrl(
@@ -335,19 +344,36 @@ val result = shareToolkit.share(
   contents = listOf(
     ShareContent.Text("hello"),
     ShareContent.Url("https://example.com"),
+    ShareContent.ImageSource(
+      ContentSource.Url(
+        url = "https://example.com/image.png",
+        mimeType = "image/png",
+        fileNameHint = "image.png",
+      )
+    ),
   ),
   options = ShareOptions(
     title = "Share",
+    subject = "Shared content",
     excludedActivities = listOf(
       ShareExcludedActivity.COPY_TO_PASTEBOARD,
     ),
   ),
 )
+
+val fileResult = shareToolkit.shareFile(
+  source = ContentSource.FilePath(
+    path = "/tmp/report.pdf",
+    mimeType = "application/pdf",
+    fileNameHint = "report.pdf",
+  ),
+  options = ShareOptions(title = "Share report"),
+)
 ```
 
 `ShareResult.Completed` means the platform confirmed completion or target selection. On Android, it means the user selected a share target and does not guarantee the receiving app actually sent or saved the content. `ShareResult.Cancelled` is returned when the platform confirms cancellation. `ShareResult.Failed` describes requests that could not be presented.
 
-`ShareOptions.title` is used as the Android chooser title. `excludedActivities` maps to iOS share sheet exclusions. Existing string file paths and URIs remain supported with `ShareContent.File`, and files returned by `FileToolkit` can be shared with `ShareContent.PlatformFile` or `shareFile(file = platformFile)`.
+`ShareOptions.title` is used as the Android chooser title. `ShareOptions.subject` is passed to Android share targets that support subjects. `excludedActivities` maps to iOS share sheet exclusions. Existing string file paths and URIs remain supported with `ShareContent.File`, and files returned by `FileToolkit` can be shared with `ShareContent.PlatformFile` or `shareFile(file = platformFile)`. Use `ContentSource.Url`, `ContentSource.FilePath`, `ContentSource.Uri`, or `ContentSource.PlatformFile` with `ImageSource` / `FileSource` when toolkit should resolve the content before sharing.
 
 ## File Picking and Saving
 

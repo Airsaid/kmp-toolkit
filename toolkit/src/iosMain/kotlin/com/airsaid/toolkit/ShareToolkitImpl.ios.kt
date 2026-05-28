@@ -10,6 +10,9 @@ import platform.CoreFoundation.CFDataCreate
 import platform.CoreFoundation.kCFAllocatorDefault
 import platform.Foundation.NSData
 import platform.Foundation.NSError
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUUID
 import platform.Foundation.NSURL
 import platform.UIKit.UIActivityTypeAirDrop
 import platform.UIKit.UIActivityTypeCopyToPasteboard
@@ -44,7 +47,12 @@ internal class ShareToolkitImpl : ShareToolkit {
             return@withPlatformFileAccess ShareResult.Failed(ShareFailureReason.FILE_NOT_FOUND)
           }
         }
-        val items = buildItems(contents)
+        val items = when (val result = buildItems(contents)) {
+          is IosShareItemsResult.Success -> result.items
+          is IosShareItemsResult.Failed -> {
+            return@withPlatformFileAccess ShareResult.Failed(result.reason, result.cause)
+          }
+        }
         if (items.isEmpty()) return@withPlatformFileAccess ShareResult.Failed(
           ShareFailureReason.EMPTY_CONTENT,
         )
@@ -97,7 +105,18 @@ private suspend fun <T> withPlatformFileAccess(
   }
 }
 
-private fun buildItems(contents: List<ShareContent>): List<Any> {
+private sealed interface IosShareItemsResult {
+  data class Success(
+    val items: List<Any>,
+  ) : IosShareItemsResult
+
+  data class Failed(
+    val reason: ShareFailureReason,
+    val cause: Throwable? = null,
+  ) : IosShareItemsResult
+}
+
+private suspend fun buildItems(contents: List<ShareContent>): IosShareItemsResult {
   val items = mutableListOf<Any>()
   contents.forEach { content ->
     when (content) {
@@ -114,15 +133,46 @@ private fun buildItems(contents: List<ShareContent>): List<Any> {
       is ShareContent.Image -> {
         imageFromBytes(content.bytes)?.let { items += it }
       }
+      is ShareContent.ImageSource -> {
+        val resolved = when (val result = IosContentSourceResolver().resolve(content.source, content.resolveOptions)) {
+          is ContentResolveResult.Success -> result.content
+          is ContentResolveResult.Failed -> {
+            return IosShareItemsResult.Failed(
+              reason = result.reason.toShareFailureReason(),
+              cause = result.cause,
+            )
+          }
+        }
+        val image = imageFromBytes(resolved.bytes)
+          ?: return IosShareItemsResult.Failed(ShareFailureReason.INVALID_CONTENT)
+        items += image
+      }
       is ShareContent.File -> {
         urlFromRawPath(content.uri)?.let { items += it }
+      }
+      is ShareContent.FileSource -> {
+        val resolved = when (val result = IosContentSourceResolver().resolve(content.source, content.resolveOptions)) {
+          is ContentResolveResult.Success -> result.content
+          is ContentResolveResult.Failed -> {
+            return IosShareItemsResult.Failed(
+              reason = result.reason.toShareFailureReason(),
+              cause = result.cause,
+            )
+          }
+        }
+        val url = IosShareFileStore.writeBytes(
+          bytes = resolved.bytes,
+          mimeType = resolved.mimeType,
+          fileNameHint = resolved.fileNameHint,
+        ) ?: return IosShareItemsResult.Failed(ShareFailureReason.FILE_WRITE_FAILED)
+        items += url
       }
       is ShareContent.PlatformFile -> {
         items += content.file.url
       }
     }
   }
-  return items
+  return IosShareItemsResult.Success(items)
 }
 
 private fun urlFromRawPath(rawPath: String): NSURL? {
@@ -183,5 +233,40 @@ private fun ByteArray.toNSData(): NSData? {
       size.toLong(),
     )
     dataRef?.let { it as NSData }
+  }
+}
+
+private object IosShareFileStore {
+  fun writeBytes(
+    bytes: ByteArray,
+    mimeType: String?,
+    fileNameHint: String?,
+  ): NSURL? {
+    val data = bytes.toNSData() ?: return null
+    val extension = ShareMimeTypes.extensionFrom(
+      mimeType,
+      fileNameHint?.substringAfterLast('.', missingDelimiterValue = "")?.ifBlank { "bin" } ?: "bin",
+    )
+    val fileName = fileNameHint.sanitizeFileName(extension)
+    val path = "${NSTemporaryDirectory()}/${NSUUID.UUID().UUIDString}_$fileName"
+    val created = NSFileManager.defaultManager.createFileAtPath(path, data, null)
+    if (!created) return null
+    return NSURL.fileURLWithPath(path)
+  }
+}
+
+private fun String?.sanitizeFileName(fallbackExtension: String): String {
+  val fallback = "share.$fallbackExtension"
+  val value = this?.trim()
+    ?.substringAfterLast('/')
+    ?.substringAfterLast('\\')
+    ?.filter { char -> char.isLetterOrDigit() || char == '.' || char == '_' || char == '-' }
+    ?.take(120)
+    ?.ifBlank { fallback }
+    ?: fallback
+  return if (value.substringAfterLast('.', missingDelimiterValue = "").isBlank()) {
+    "$value.$fallbackExtension"
+  } else {
+    value
   }
 }
