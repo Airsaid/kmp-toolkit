@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/Airsaid/kmp-toolkit/compare/v0.2.0...v0.3.0) (2026-05-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* ClipboardToolkit write methods now return ClipboardResult.
+
+### Features
+
+* add content source clipboard and share APIs ([8fdb5d8](https://github.com/Airsaid/kmp-toolkit/commit/8fdb5d8a0a3d14e7c6c79e86cff2ea848918bc09))
+
+
+### Bug Fixes
+
+* add release automation ([495a3df](https://github.com/Airsaid/kmp-toolkit/commit/495a3dfae2c683e5b69ae5f850213bd104b3d963))
+
 ## [Unreleased]
 
 ## [0.2.0]
