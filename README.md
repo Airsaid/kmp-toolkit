@@ -18,9 +18,9 @@ A Kotlin Multiplatform toolkit for common app and device capabilities on Android
 - Keyboard visibility monitoring.
 - Haptic feedback.
 - Sensor observation.
-- App navigation helpers for settings, app details, URLs, email, dial, SMS, and store pages.
+- App navigation helpers for settings, app permissions, content, URLs, email, dial, SMS, and store pages.
 - System share sheet helpers.
-- File picking, directory picking, and file save helpers.
+- File picking, directory picking, file save helpers, and image gallery saving.
 
 ## Installation
 
@@ -87,7 +87,7 @@ The Android artifact declares the permissions needed by toolkit features:
 
 - `ACCESS_NETWORK_STATE`
 
-Clipboard and share helpers use a `FileProvider` authority based on the consuming app id:
+Clipboard, content opening, and share helpers use a `FileProvider` authority based on the consuming app id:
 `${applicationId}.toolkit-clipboard`.
 
 ## Platforms

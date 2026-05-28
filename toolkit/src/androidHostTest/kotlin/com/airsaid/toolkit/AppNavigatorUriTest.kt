@@ -2,6 +2,8 @@ package com.airsaid.toolkit
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AppNavigatorUriTest {
 
@@ -14,6 +16,45 @@ class AppNavigatorUriTest {
   fun notificationDestinationFallsBackToAppSettingsBeforeApi26() {
     assertEquals(AppNavigationDestination.APP_SETTINGS, notificationSettingsDestinationFor(25))
     assertEquals(AppNavigationDestination.NOTIFICATION_SETTINGS, notificationSettingsDestinationFor(26))
+  }
+
+  @Test
+  fun detectsXiaomiFamilyDevices() {
+    assertTrue(isXiaomiFamilyDevice(manufacturer = "Xiaomi", brand = "unknown"))
+    assertTrue(isXiaomiFamilyDevice(manufacturer = "unknown", brand = "Redmi"))
+    assertTrue(isXiaomiFamilyDevice(manufacturer = "unknown", brand = "POCO"))
+    assertFalse(isXiaomiFamilyDevice(manufacturer = "Google", brand = "Pixel"))
+  }
+
+  @Test
+  fun buildsSpeechRecognitionSettingsFallbackOrder() {
+    assertEquals(
+      listOf(
+        AndroidSettingsFallbackTarget.DEFAULT_SPEECH_RECOGNITION_APP,
+        AndroidSettingsFallbackTarget.VOICE_INPUT_SETTINGS,
+        AndroidSettingsFallbackTarget.APP_SETTINGS,
+      ),
+      speechRecognitionSettingsFallbackTargets("com.google.android.googlequicksearchbox"),
+    )
+    assertEquals(
+      listOf(
+        AndroidSettingsFallbackTarget.VOICE_INPUT_SETTINGS,
+        AndroidSettingsFallbackTarget.APP_SETTINGS,
+      ),
+      speechRecognitionSettingsFallbackTargets(null),
+    )
+  }
+
+  @Test
+  fun buildsTextToSpeechSettingsFallbackOrder() {
+    assertEquals(
+      listOf(
+        AndroidSettingsFallbackTarget.TEXT_TO_SPEECH_SETTINGS,
+        AndroidSettingsFallbackTarget.INSTALL_TTS_DATA,
+        AndroidSettingsFallbackTarget.APP_SETTINGS,
+      ),
+      textToSpeechSettingsFallbackTargets(),
+    )
   }
 
   @Test

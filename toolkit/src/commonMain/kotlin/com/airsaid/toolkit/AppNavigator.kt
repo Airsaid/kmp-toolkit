@@ -18,14 +18,37 @@ interface AppNavigator {
   fun openAppSettings(): AppNavigationResult
 
   /**
+   * Opens the current app permission settings page when supported.
+   *
+   * Platform-specific vendor permission pages may be preferred before falling back
+   * to the normal app settings page.
+   */
+  fun openAppPermissionSettings(): AppNavigationResult
+
+  /**
    * Opens the current app notification settings page when supported.
    */
   fun openNotificationSettings(): AppNavigationResult
 
   /**
+   * Opens speech recognition settings when supported, or falls back to app settings.
+   */
+  fun openSpeechRecognitionSettings(): AppNavigationResult
+
+  /**
+   * Opens text-to-speech settings when supported, or falls back to app settings.
+   */
+  fun openTextToSpeechSettings(): AppNavigationResult
+
+  /**
    * Opens the provided URL using the system handler when supported.
    */
   fun openUrl(url: String): AppNavigationResult
+
+  /**
+   * Opens content using the system handler when supported.
+   */
+  fun openContent(source: ContentSource): AppNavigationResult
 
   /**
    * Opens the email composer using the system handler when supported.
@@ -108,8 +131,12 @@ sealed interface AppNavigationResult {
 enum class AppNavigationDestination {
   SYSTEM_SETTINGS,
   APP_SETTINGS,
+  APP_PERMISSION_SETTINGS,
   NOTIFICATION_SETTINGS,
+  SPEECH_RECOGNITION_SETTINGS,
+  TEXT_TO_SPEECH_SETTINGS,
   URL,
+  CONTENT,
   EMAIL,
   DIAL,
   SMS,
@@ -122,6 +149,11 @@ enum class AppNavigationDestination {
 enum class AppNavigationFailureReason {
   INVALID_INPUT,
   UNSUPPORTED_DESTINATION,
+  UNSUPPORTED_SOURCE,
+  FILE_NOT_FOUND,
+  ACCESS_DENIED,
+  NETWORK_FAILED,
+  TOO_LARGE,
   NO_TARGET,
   SECURITY_DENIED,
   PRESENTATION_FAILED,
