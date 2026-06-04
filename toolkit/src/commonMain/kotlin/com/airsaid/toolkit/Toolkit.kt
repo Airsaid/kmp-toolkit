@@ -49,6 +49,11 @@ expect object Toolkit {
   fun share(): ShareToolkit
 
   /**
+   * Returns a shared [ContentIO] instance.
+   */
+  fun contentIO(): ContentIO
+
+  /**
    * Returns a shared [AppLifecycleMonitor] instance.
    */
   fun lifecycle(): AppLifecycleMonitor

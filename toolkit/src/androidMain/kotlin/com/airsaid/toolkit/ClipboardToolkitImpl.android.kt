@@ -106,8 +106,8 @@ internal class ClipboardToolkitImpl(
     options: ClipboardWriteOptions,
     resolveOptions: ContentResolveOptions,
   ): ClipboardResult {
-    return when (val result = AndroidContentSourceResolver(context).resolve(source, resolveOptions)) {
-      is ContentResolveResult.Success -> setContents(
+    return when (val result = ContentIOFactory.create().resolve(source, resolveOptions)) {
+      is ContentReadResult.Success -> setContents(
         contents = listOf(
           ClipboardWriteContent.Image(
             bytes = result.content.bytes,
@@ -116,7 +116,7 @@ internal class ClipboardToolkitImpl(
         ),
         options = options,
       )
-      is ContentResolveResult.Failed -> ClipboardResult.Failed(
+      is ContentReadResult.Failed -> ClipboardResult.Failed(
         reason = result.reason.toClipboardFailureReason(),
         cause = result.cause,
       )

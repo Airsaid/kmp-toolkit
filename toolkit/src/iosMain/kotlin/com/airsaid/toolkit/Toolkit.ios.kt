@@ -9,6 +9,7 @@ actual object Toolkit {
   private var networkMonitor: NetworkMonitor? = null
   private var keyboardMonitor: KeyboardMonitor? = null
   private var shareToolkit: ShareToolkit? = null
+  private var contentIO: ContentIO? = null
   private var appLifecycleMonitor: AppLifecycleMonitor? = null
   private var appNavigator: AppNavigator? = null
   private var fileToolkit: FileToolkit? = null
@@ -37,6 +38,10 @@ actual object Toolkit {
 
   actual fun share(): ShareToolkit {
     return cached(shareToolkit, ShareToolkitFactory::create) { shareToolkit = it }
+  }
+
+  actual fun contentIO(): ContentIO {
+    return cached(contentIO, ContentIOFactory::create) { contentIO = it }
   }
 
   actual fun lifecycle(): AppLifecycleMonitor {

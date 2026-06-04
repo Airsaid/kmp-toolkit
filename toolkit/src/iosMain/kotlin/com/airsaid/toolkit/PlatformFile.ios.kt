@@ -1,6 +1,10 @@
 package com.airsaid.toolkit
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.io.RawSink
+import kotlinx.io.RawSource
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSURL
@@ -23,8 +27,8 @@ actual class PlatformFile internal constructor(
   actual val nameWithoutExtension: String
     get() = if (extension.isBlank()) name else name.removeSuffix(".$extension")
 
-  actual val path: String?
-    get() = url.path
+  actual val path: String
+    get() = url.path ?: url.absoluteString.orEmpty()
 
   actual val absolutePath: String?
     get() = url.path
@@ -54,13 +58,29 @@ actual class PlatformFile internal constructor(
 
   actual suspend fun <T> withScopedAccess(block: suspend (PlatformFile) -> T): T {
     val ok = url.startAccessingSecurityScopedResource()
-    if (!ok) {
-      throw FileAccessException("Failed to access security scoped resource.")
-    }
     return try {
       block(this)
     } finally {
-      url.stopAccessingSecurityScopedResource()
+      if (ok) {
+        url.stopAccessingSecurityScopedResource()
+      }
     }
   }
+}
+
+actual fun PlatformFile(path: String): PlatformFile {
+  val url = if (path.startsWith("file://")) {
+    NSURL(string = path)
+  } else {
+    NSURL.fileURLWithPath(path)
+  } ?: throw IllegalArgumentException("Invalid file path.")
+  return PlatformFile(url)
+}
+
+actual fun PlatformFile.source(): RawSource {
+  return SystemFileSystem.source(Path(path))
+}
+
+actual fun PlatformFile.sink(append: Boolean): RawSink {
+  return SystemFileSystem.sink(Path(path), append)
 }

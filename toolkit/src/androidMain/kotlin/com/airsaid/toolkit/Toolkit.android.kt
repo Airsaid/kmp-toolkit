@@ -4,6 +4,20 @@ import android.content.Context
 
 actual typealias ToolkitContext = Context
 
+internal object AndroidToolkitContext {
+  private var context: Context? = null
+
+  fun initialize(context: Context) {
+    this.context = context
+  }
+
+  fun require(): Context {
+    return context ?: throw IllegalStateException(
+      "Toolkit has not been initialized on Android. Call Toolkit.initialize(context) first."
+    )
+  }
+}
+
 actual object Toolkit {
 
   private var isInitialized: Boolean = false
@@ -12,6 +26,7 @@ actual object Toolkit {
   private var networkMonitor: NetworkMonitor? = null
   private var keyboardMonitor: KeyboardMonitor? = null
   private var shareToolkit: ShareToolkit? = null
+  private var contentIO: ContentIO? = null
   private var appLifecycleMonitor: AppLifecycleMonitor? = null
   private var appNavigator: AppNavigator? = null
   private var fileToolkit: FileToolkit? = null
@@ -24,6 +39,7 @@ actual object Toolkit {
       return
     }
     val applicationContext = context.applicationContext ?: context
+    AndroidToolkitContext.initialize(applicationContext)
     AppDirectoryProviderFactory.initialize(applicationContext)
     AppInfoProvider.initialize(applicationContext)
     ActivityLifecycleRegistry.initialize(applicationContext)
@@ -35,6 +51,7 @@ actual object Toolkit {
     AppNavigatorFactory.initialize(applicationContext)
     KeyboardMonitorFactory.initialize(applicationContext)
     ShareToolkitFactory.initialize(applicationContext)
+    ContentIOFactory.initialize(applicationContext)
     FileToolkitFactory.initialize(applicationContext)
     SensorToolkitFactory.initialize(applicationContext)
     AppConfigReaderFactory.initialize(applicationContext)
@@ -64,6 +81,11 @@ actual object Toolkit {
   actual fun share(): ShareToolkit {
     ensureInitialized()
     return cached(shareToolkit, ShareToolkitFactory::create) { shareToolkit = it }
+  }
+
+  actual fun contentIO(): ContentIO {
+    ensureInitialized()
+    return cached(contentIO, ContentIOFactory::create) { contentIO = it }
   }
 
   actual fun lifecycle(): AppLifecycleMonitor {

@@ -155,7 +155,7 @@ scope.launch {
     ContentSource.Url(
       url = "https://example.com/image.png",
       mimeType = "image/png",
-      fileNameHint = "image.png",
+      fileName = "image.png",
     )
   )
 
@@ -178,6 +178,41 @@ scope.launch {
 在 Android 上复制敏感内容时，可传入 `ClipboardWriteOptions(isSensitive = true)` 以在支持的平台隐藏系统剪贴板预览。
 
 Android 剪贴板与文件类分享会使用基于接入方应用 id 的 `FileProvider` authority：`${applicationId}.toolkit-clipboard`。
+
+## 内容读写
+
+使用 `Toolkit.contentIO()` 解析二进制内容、写入应用 cache 文件，并将图片保存到平台图库。`PlatformFile` 也提供 `kotlinx.io` source/sink，方便直接读写文件。
+
+```kotlin
+val contentIO = Toolkit.contentIO()
+val file = PlatformFile("/tmp/report.pdf")
+
+val bytes = file.readBytes()
+val cacheResult = contentIO.writeCache(
+  source = ContentSource.File(file, mimeType = "application/pdf", fileName = "report.pdf"),
+)
+
+val galleryResult = contentIO.saveImageToGallery(
+  source = ContentSource.Url(
+    url = "https://example.com/image.png",
+    mimeType = "image/png",
+    fileName = "image.png",
+  ),
+  options = ImageGallerySaveOptions(
+    displayName = "image.png",
+    mimeType = "image/png",
+    relativePath = "Toolkit",
+  ),
+)
+```
+
+Android 图库保存使用 `MediaStore`；Android 9 及以下可能需要宿主应用授予外部存储写入权限。iOS 图库保存使用 PhotoKit，宿主应用必须配置 `NSPhotoLibraryAddUsageDescription`。
+
+### ContentSource 迁移
+
+本次发布移除了旧的 `ContentSource.FilePath`、`ContentSource.Uri` 与 `ContentSource.PlatformFile`。文件系统路径和平台 URI 字符串请改用 `ContentSource.File(PlatformFile(...))`，原 `fileNameHint` 元数据字段请改用 `fileName`。
+
+Android 上使用 `PlatformFile(path)` 前必须先调用 `Toolkit.initialize(context)`，因为 URI 类型文件需要应用 `Context`。
 
 ## 网络
 
@@ -344,7 +379,7 @@ val result = shareToolkit.share(
       ContentSource.Url(
         url = "https://example.com/image.png",
         mimeType = "image/png",
-        fileNameHint = "image.png",
+        fileName = "image.png",
       )
     ),
   ),
@@ -358,10 +393,10 @@ val result = shareToolkit.share(
 )
 
 val fileResult = shareToolkit.shareFile(
-  source = ContentSource.FilePath(
-    path = "/tmp/report.pdf",
+  source = ContentSource.File(
+    file = PlatformFile("/tmp/report.pdf"),
     mimeType = "application/pdf",
-    fileNameHint = "report.pdf",
+    fileName = "report.pdf",
   ),
   options = ShareOptions(title = "Share report"),
 )
@@ -369,7 +404,7 @@ val fileResult = shareToolkit.shareFile(
 
 `ShareResult.Completed` 表示平台确认完成或用户选择了分享目标。Android 侧仅表示用户选择了目标应用，不保证接收方一定完成发送或保存。`ShareResult.Cancelled` 表示平台确认用户取消，`ShareResult.Failed` 表示分享面板未能成功调起。
 
-`ShareOptions.title` 会作为 Android chooser 标题使用。`ShareOptions.subject` 会传给支持 subject 的 Android 分享目标。`excludedActivities` 会映射到 iOS 分享面板排除项。现有字符串路径和 URI 仍可通过 `ShareContent.File` 分享；`FileToolkit` 返回的文件可通过 `ShareContent.PlatformFile` 或 `shareFile(file = platformFile)` 分享。当希望 toolkit 在分享前解析内容时，可将 `ContentSource.Url`、`ContentSource.FilePath`、`ContentSource.Uri` 或 `ContentSource.PlatformFile` 搭配 `ImageSource` / `FileSource` 使用。
+`ShareOptions.title` 会作为 Android chooser 标题使用。`ShareOptions.subject` 会传给支持 subject 的 Android 分享目标。`excludedActivities` 会映射到 iOS 分享面板排除项。现有字符串路径和 URI 仍可通过 `ShareContent.File` 分享；`FileToolkit` 返回的文件可通过 `ShareContent.PlatformFile` 或 `shareFile(file = platformFile)` 分享。当希望 toolkit 在分享前解析内容时，可将 `ContentSource.Url`、`ContentSource.Bytes` 或 `ContentSource.File(PlatformFile(...))` 搭配 `ImageSource` / `FileSource` 使用。
 
 ## 文件选择与保存
 

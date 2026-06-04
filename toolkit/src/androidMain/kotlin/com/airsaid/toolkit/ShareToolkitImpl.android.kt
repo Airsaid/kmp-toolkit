@@ -281,12 +281,21 @@ private class AndroidShareContentResolver(
           streams += stream
         }
         is ShareContent.PlatformFile -> {
-          val stream = try {
+          val stream: ShareStream<Uri> = try {
             content.file.withScopedAccess { file ->
               if (!file.exists() || file.isDirectory()) return@withScopedAccess null
-              val uri = file.uri
-              val mimeType = content.mimeType ?: file.mimeType() ?: context.contentResolver.getType(uri)
-              ShareStream(uri, mimeType)
+              when (val androidFile = file.androidFile) {
+                is AndroidPlatformFile.FileWrapper -> {
+                  val uri = ShareFileStore.ensureShareableFile(context, androidFile.file, content.mimeType)
+                    ?: return@withScopedAccess null
+                  ShareStream(uri, content.mimeType ?: context.contentResolver.getType(uri))
+                }
+                is AndroidPlatformFile.UriWrapper -> {
+                  val uri = androidFile.uri
+                  val mimeType = content.mimeType ?: file.mimeType() ?: context.contentResolver.getType(uri)
+                  ShareStream(uri, mimeType)
+                }
+              }
             }
           } catch (error: FileAccessException) {
             return AndroidShareResolveResult.Failure(ShareFailureReason.FILE_ACCESS_DENIED, error)
@@ -310,13 +319,13 @@ private class AndroidShareContentResolver(
     source: ContentSource,
     options: ContentResolveOptions,
   ): ShareStream<Uri>? {
-    return when (val result = AndroidContentSourceResolver(context).resolve(source, options)) {
-      is ContentResolveResult.Success -> {
+    return when (val result = ContentIOFactory.create().resolve(source, options)) {
+      is ContentReadResult.Success -> {
         val uri = ShareFileStore.writeBytes(
           context = context,
           bytes = result.content.bytes,
           mimeType = result.content.mimeType,
-          fileNameHint = result.content.fileNameHint,
+          fileNameHint = result.content.fileName,
         ) ?: run {
           lastSourceFailureReason = ShareFailureReason.FILE_WRITE_FAILED
           lastSourceFailureCause = null
@@ -324,7 +333,7 @@ private class AndroidShareContentResolver(
         }
         ShareStream(uri, result.content.mimeType)
       }
-      is ContentResolveResult.Failed -> {
+      is ContentReadResult.Failed -> {
         lastSourceFailureReason = result.reason.toShareFailureReason()
         lastSourceFailureCause = result.cause
         null

@@ -134,9 +134,9 @@ private suspend fun buildItems(contents: List<ShareContent>): IosShareItemsResul
         imageFromBytes(content.bytes)?.let { items += it }
       }
       is ShareContent.ImageSource -> {
-        val resolved = when (val result = IosContentSourceResolver().resolve(content.source, content.resolveOptions)) {
-          is ContentResolveResult.Success -> result.content
-          is ContentResolveResult.Failed -> {
+        val resolved = when (val result = ContentIOFactory.create().resolve(content.source, content.resolveOptions)) {
+          is ContentReadResult.Success -> result.content
+          is ContentReadResult.Failed -> {
             return IosShareItemsResult.Failed(
               reason = result.reason.toShareFailureReason(),
               cause = result.cause,
@@ -151,9 +151,9 @@ private suspend fun buildItems(contents: List<ShareContent>): IosShareItemsResul
         urlFromRawPath(content.uri)?.let { items += it }
       }
       is ShareContent.FileSource -> {
-        val resolved = when (val result = IosContentSourceResolver().resolve(content.source, content.resolveOptions)) {
-          is ContentResolveResult.Success -> result.content
-          is ContentResolveResult.Failed -> {
+        val resolved = when (val result = ContentIOFactory.create().resolve(content.source, content.resolveOptions)) {
+          is ContentReadResult.Success -> result.content
+          is ContentReadResult.Failed -> {
             return IosShareItemsResult.Failed(
               reason = result.reason.toShareFailureReason(),
               cause = result.cause,
@@ -163,7 +163,7 @@ private suspend fun buildItems(contents: List<ShareContent>): IosShareItemsResul
         val url = IosShareFileStore.writeBytes(
           bytes = resolved.bytes,
           mimeType = resolved.mimeType,
-          fileNameHint = resolved.fileNameHint,
+          fileNameHint = resolved.fileName,
         ) ?: return IosShareItemsResult.Failed(ShareFailureReason.FILE_WRITE_FAILED)
         items += url
       }

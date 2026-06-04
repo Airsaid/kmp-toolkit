@@ -155,7 +155,7 @@ scope.launch {
     ContentSource.Url(
       url = "https://example.com/image.png",
       mimeType = "image/png",
-      fileNameHint = "image.png",
+      fileName = "image.png",
     )
   )
 
@@ -178,6 +178,41 @@ Clipboard writes return `ClipboardResult.Success` or `ClipboardResult.Failed(rea
 Set `ClipboardWriteOptions(isSensitive = true)` when copying sensitive content on Android to hide system clipboard previews where supported.
 
 Android clipboard and file-backed sharing use a `FileProvider` authority based on the consuming app id: `${applicationId}.toolkit-clipboard`.
+
+## Content IO
+
+Use `Toolkit.contentIO()` to resolve binary content, write app cache files, and save images to the platform gallery. `PlatformFile` also exposes `kotlinx.io` sources and sinks for direct reads and writes.
+
+```kotlin
+val contentIO = Toolkit.contentIO()
+val file = PlatformFile("/tmp/report.pdf")
+
+val bytes = file.readBytes()
+val cacheResult = contentIO.writeCache(
+  source = ContentSource.File(file, mimeType = "application/pdf", fileName = "report.pdf"),
+)
+
+val galleryResult = contentIO.saveImageToGallery(
+  source = ContentSource.Url(
+    url = "https://example.com/image.png",
+    mimeType = "image/png",
+    fileName = "image.png",
+  ),
+  options = ImageGallerySaveOptions(
+    displayName = "image.png",
+    mimeType = "image/png",
+    relativePath = "Toolkit",
+  ),
+)
+```
+
+Android gallery saves use `MediaStore`; Android 9 and lower may require storage write permission from the host app. iOS saves use PhotoKit, and the host app must provide `NSPhotoLibraryAddUsageDescription`.
+
+### ContentSource migration
+
+This release removes the old `ContentSource.FilePath`, `ContentSource.Uri`, and `ContentSource.PlatformFile` entries. Use `ContentSource.File(PlatformFile(...))` for filesystem paths and platform URI strings, and use `fileName` instead of the former `fileNameHint` metadata field.
+
+On Android, `PlatformFile(path)` requires `Toolkit.initialize(context)` to have been called first because URI-backed files need an application `Context`.
 
 ## Network
 
@@ -348,7 +383,7 @@ val result = shareToolkit.share(
       ContentSource.Url(
         url = "https://example.com/image.png",
         mimeType = "image/png",
-        fileNameHint = "image.png",
+        fileName = "image.png",
       )
     ),
   ),
@@ -362,10 +397,10 @@ val result = shareToolkit.share(
 )
 
 val fileResult = shareToolkit.shareFile(
-  source = ContentSource.FilePath(
-    path = "/tmp/report.pdf",
+  source = ContentSource.File(
+    file = PlatformFile("/tmp/report.pdf"),
     mimeType = "application/pdf",
-    fileNameHint = "report.pdf",
+    fileName = "report.pdf",
   ),
   options = ShareOptions(title = "Share report"),
 )
@@ -373,7 +408,7 @@ val fileResult = shareToolkit.shareFile(
 
 `ShareResult.Completed` means the platform confirmed completion or target selection. On Android, it means the user selected a share target and does not guarantee the receiving app actually sent or saved the content. `ShareResult.Cancelled` is returned when the platform confirms cancellation. `ShareResult.Failed` describes requests that could not be presented.
 
-`ShareOptions.title` is used as the Android chooser title. `ShareOptions.subject` is passed to Android share targets that support subjects. `excludedActivities` maps to iOS share sheet exclusions. Existing string file paths and URIs remain supported with `ShareContent.File`, and files returned by `FileToolkit` can be shared with `ShareContent.PlatformFile` or `shareFile(file = platformFile)`. Use `ContentSource.Url`, `ContentSource.FilePath`, `ContentSource.Uri`, or `ContentSource.PlatformFile` with `ImageSource` / `FileSource` when toolkit should resolve the content before sharing.
+`ShareOptions.title` is used as the Android chooser title. `ShareOptions.subject` is passed to Android share targets that support subjects. `excludedActivities` maps to iOS share sheet exclusions. Existing string file paths and URIs remain supported with `ShareContent.File`, and files returned by `FileToolkit` can be shared with `ShareContent.PlatformFile` or `shareFile(file = platformFile)`. Use `ContentSource.Url`, `ContentSource.Bytes`, or `ContentSource.File(PlatformFile(...))` with `ImageSource` / `FileSource` when toolkit should resolve the content before sharing.
 
 ## File Picking and Saving
 

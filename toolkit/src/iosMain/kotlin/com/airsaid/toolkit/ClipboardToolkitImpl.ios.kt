@@ -101,8 +101,8 @@ internal class ClipboardToolkitImpl : ClipboardToolkit {
     options: ClipboardWriteOptions,
     resolveOptions: ContentResolveOptions,
   ): ClipboardResult {
-    return when (val result = IosContentSourceResolver().resolve(source, resolveOptions)) {
-      is ContentResolveResult.Success -> setContents(
+    return when (val result = ContentIOFactory.create().resolve(source, resolveOptions)) {
+      is ContentReadResult.Success -> setContents(
         contents = listOf(
           ClipboardWriteContent.Image(
             bytes = result.content.bytes,
@@ -111,7 +111,7 @@ internal class ClipboardToolkitImpl : ClipboardToolkit {
         ),
         options = options,
       )
-      is ContentResolveResult.Failed -> ClipboardResult.Failed(
+      is ContentReadResult.Failed -> ClipboardResult.Failed(
         reason = result.reason.toClipboardFailureReason(),
         cause = result.cause,
       )

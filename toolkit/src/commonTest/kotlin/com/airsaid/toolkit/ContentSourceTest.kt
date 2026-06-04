@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ContentSourceTest {
 
@@ -16,17 +17,11 @@ class ContentSourceTest {
   fun contentSourceDefaultsAreNull() {
     val bytes = ContentSource.Bytes(byteArrayOf(1))
     val url = ContentSource.Url("https://example.com/image.png")
-    val filePath = ContentSource.FilePath("/tmp/image.png")
-    val uri = ContentSource.Uri("file:///tmp/image.png")
 
     assertNull(bytes.mimeType)
-    assertNull(bytes.fileNameHint)
+    assertNull(bytes.fileName)
     assertNull(url.mimeType)
-    assertNull(url.fileNameHint)
-    assertNull(filePath.mimeType)
-    assertNull(filePath.fileNameHint)
-    assertNull(uri.mimeType)
-    assertNull(uri.fileNameHint)
+    assertNull(url.fileName)
   }
 
   @Test
@@ -63,5 +58,31 @@ class ContentSourceTest {
       ClipboardImageData(byteArrayOf(1, 2), "image/png", "image.png"),
       ClipboardImageData(byteArrayOf(1, 2), "image/png", "image.png"),
     )
+    assertEquals(
+      ResolvedContent(byteArrayOf(1, 2), "image/png", "image.png"),
+      ResolvedContent(byteArrayOf(1, 2), "image/png", "image.png"),
+    )
+  }
+
+  @Test
+  fun contentResultsAndFailureReasonsAreAvailable() {
+    val content = ResolvedContent(byteArrayOf(1), "text/plain", "note.txt")
+    val readSuccess = ContentReadResult.Success(content)
+    val readFailed = ContentReadResult.Failed(ContentFailureReason.TOO_LARGE)
+    val writeFailed = ContentWriteResult.Failed(ContentFailureReason.WRITE_FAILED)
+    val galleryFailed = ImageGallerySaveResult.Failed(ContentFailureReason.ACCESS_DENIED)
+
+    assertEquals(content, readSuccess.content)
+    assertEquals(ContentFailureReason.TOO_LARGE, readFailed.reason)
+    assertEquals(ContentFailureReason.WRITE_FAILED, writeFailed.reason)
+    assertEquals(ContentFailureReason.ACCESS_DENIED, galleryFailed.reason)
+    assertTrue(ContentFailureReason.entries.contains(ContentFailureReason.NETWORK_FAILED))
+  }
+
+  @Test
+  fun contentOptionsExposeDefaults() {
+    assertEquals("toolkit_content", CacheContentOptions().directoryName)
+    assertEquals(DEFAULT_MAX_CONTENT_BYTES, CacheContentOptions().maxBytes)
+    assertEquals(true, ImageGallerySaveOptions("image.png", "image/png").fallbackToCache)
   }
 }

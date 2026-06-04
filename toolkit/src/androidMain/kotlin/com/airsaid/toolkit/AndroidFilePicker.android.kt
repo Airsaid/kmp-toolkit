@@ -239,7 +239,7 @@ private class CreateDocumentContract : ActivityResultContract<CreateDocumentPara
 }
 
 private fun PlatformFile.asInitialUri(): Uri? {
-  return uri
+  return (androidFile as? AndroidPlatformFile.UriWrapper)?.uri
 }
 
 internal fun PlatformFileType.resolveMimeTypes(): List<String> {
