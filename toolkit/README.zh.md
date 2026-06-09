@@ -328,8 +328,18 @@ val navigator = Toolkit.navigator()
 
 val openedSystem = navigator.openSystemSettings()
 val openedApp = navigator.openAppSettings()
+val openedPermissions = navigator.openAppPermissionSettings()
 val openedNotifications = navigator.openNotificationSettings()
+val openedSpeech = navigator.openSpeechRecognitionSettings()
+val openedTts = navigator.openTextToSpeechSettings()
 val openedUrl = navigator.openUrl("https://example.com")
+val openedContent = navigator.openContent(
+  ContentSource.FilePath(
+    path = "/tmp/report.pdf",
+    mimeType = "application/pdf",
+    fileNameHint = "report.pdf",
+  )
+)
 val openedEmail = navigator.openEmail(
   to = "support@example.com",
   subject = "Feedback",
@@ -348,7 +358,7 @@ val openedStore = navigator.openAppStoreDetails(
 )
 ```
 
-跳转方法会返回 `AppNavigationResult`。`Presented(destination)` 表示平台已接受跳转请求，`Failed(reason)` 会说明输入无效、目标不支持、没有可处理的应用、安全限制或展示失败。iOS 不提供系统总设置跳转，因此 `openSystemSettings()` 会返回 `UNSUPPORTED_DESTINATION`。通知设置在平台或系统版本没有专用入口时可能 fallback 到应用设置。`openAppStoreDetails(...)` 在 Android 侧使用 `androidPackageName`，在 iOS 侧使用 `iosAppId`。
+跳转方法会返回 `AppNavigationResult`。`Presented(destination)` 表示平台已接受跳转请求，`Failed(reason)` 会说明输入无效、目标或来源不支持、没有可处理的应用、安全限制或展示失败。iOS 不提供系统总设置跳转，因此 `openSystemSettings()` 会返回 `UNSUPPORTED_DESTINATION`。通知、语音识别和 TTS 设置在平台没有专用入口时会 fallback 到应用设置。`openAppPermissionSettings()` 在 Android 上会优先尝试厂商权限页，再 fallback 到应用设置。`openContent(...)` 使用 `ContentSource` 中的 `mimeType` 与 `fileNameHint` 等元数据。`openAppStoreDetails(...)` 在 Android 侧使用 `androidPackageName`，在 iOS 侧使用 `iosAppId`。
 
 ## 系统分享
 
@@ -438,9 +448,18 @@ val created = files.createFile(
     extension = "txt",
   )
 )
+
+val savedImage = files.saveImageToGallery(
+  ContentSource.Url(
+    url = "https://example.com/image.png",
+    mimeType = "image/png",
+    fileNameHint = "image.png",
+  )
+)
 ```
 
 `createFile` 只创建或选择一个可写目标，不会写入内容。请使用平台 I/O API 向返回的文件写入数据。
+`saveImageToGallery(...)` 会把图片内容保存到平台相册或照片库。`SaveFileResult.Success(ref)` 会在平台可提供稳定引用时返回 `SavedFileRef.Uri` 或 `SavedFileRef.FilePath`；部分平台保存成功后无法可靠暴露 URI 或路径，此时 `ref` 可以为 `null`。
 
 `PlatformFile` 暴露通用元数据与作用域访问辅助方法：
 
@@ -482,7 +501,7 @@ Android 产物声明了 toolkit 功能所需权限：
 
 - `ACCESS_NETWORK_STATE`
 
-剪贴板与分享能力使用基于接入方应用 id 的 `FileProvider` authority：
+剪贴板、内容打开与分享能力使用基于接入方应用 id 的 `FileProvider` authority：
 `${applicationId}.toolkit-clipboard`。
 
 ## 相关文档

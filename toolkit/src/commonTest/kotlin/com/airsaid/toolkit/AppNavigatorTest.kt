@@ -17,11 +17,28 @@ class AppNavigatorTest {
   }
 
   @Test
+  fun addedNavigationDestinationsAreAvailable() {
+    assertEquals(AppNavigationDestination.APP_PERMISSION_SETTINGS, AppNavigationDestination.valueOf("APP_PERMISSION_SETTINGS"))
+    assertEquals(AppNavigationDestination.SPEECH_RECOGNITION_SETTINGS, AppNavigationDestination.valueOf("SPEECH_RECOGNITION_SETTINGS"))
+    assertEquals(AppNavigationDestination.TEXT_TO_SPEECH_SETTINGS, AppNavigationDestination.valueOf("TEXT_TO_SPEECH_SETTINGS"))
+    assertEquals(AppNavigationDestination.CONTENT, AppNavigationDestination.valueOf("CONTENT"))
+  }
+
+  @Test
   fun failedResultIsNotPresented() {
     val result = AppNavigationResult.Failed(AppNavigationFailureReason.NO_TARGET)
 
     assertFalse(result.isPresented)
     assertEquals(AppNavigationFailureReason.NO_TARGET, result.reason)
+  }
+
+  @Test
+  fun addedNavigationFailureReasonsAreAvailable() {
+    assertEquals(AppNavigationFailureReason.UNSUPPORTED_SOURCE, AppNavigationFailureReason.valueOf("UNSUPPORTED_SOURCE"))
+    assertEquals(AppNavigationFailureReason.FILE_NOT_FOUND, AppNavigationFailureReason.valueOf("FILE_NOT_FOUND"))
+    assertEquals(AppNavigationFailureReason.ACCESS_DENIED, AppNavigationFailureReason.valueOf("ACCESS_DENIED"))
+    assertEquals(AppNavigationFailureReason.NETWORK_FAILED, AppNavigationFailureReason.valueOf("NETWORK_FAILED"))
+    assertEquals(AppNavigationFailureReason.TOO_LARGE, AppNavigationFailureReason.valueOf("TOO_LARGE"))
   }
 
   @Test

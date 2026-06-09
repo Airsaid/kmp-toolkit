@@ -3,6 +3,7 @@ package com.airsaid.toolkit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AndroidFilePickerTest {
 
@@ -84,5 +85,13 @@ class AndroidFilePickerTest {
   fun detectsDocumentFileUriType() {
     assertEquals(DocumentFileUriType.TREE, resolveDocumentFileUriType(listOf("tree", "primary:folder")))
     assertEquals(DocumentFileUriType.SINGLE, resolveDocumentFileUriType(listOf("document", "primary:file.txt")))
+  }
+
+  @Test
+  fun galleryImageFileNameSanitizesHintAndUsesMimeExtension() {
+    val fileName = buildGalleryImageFileName("../My Image!.jpeg", "image/jpeg")
+
+    assertTrue(fileName.startsWith("MyImage-"))
+    assertTrue(fileName.endsWith(".jpeg"))
   }
 }

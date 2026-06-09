@@ -332,8 +332,18 @@ val navigator = Toolkit.navigator()
 
 val openedSystem = navigator.openSystemSettings()
 val openedApp = navigator.openAppSettings()
+val openedPermissions = navigator.openAppPermissionSettings()
 val openedNotifications = navigator.openNotificationSettings()
+val openedSpeech = navigator.openSpeechRecognitionSettings()
+val openedTts = navigator.openTextToSpeechSettings()
 val openedUrl = navigator.openUrl("https://example.com")
+val openedContent = navigator.openContent(
+  ContentSource.FilePath(
+    path = "/tmp/report.pdf",
+    mimeType = "application/pdf",
+    fileNameHint = "report.pdf",
+  )
+)
 val openedEmail = navigator.openEmail(
   to = "support@example.com",
   subject = "Feedback",
@@ -352,7 +362,7 @@ val openedStore = navigator.openAppStoreDetails(
 )
 ```
 
-Navigation methods return an `AppNavigationResult`. `Presented(destination)` means the platform accepted the request, while `Failed(reason)` reports invalid input, unsupported destinations, missing target apps, security denial, or presentation failures. iOS does not expose a system-wide settings destination, so `openSystemSettings()` returns `UNSUPPORTED_DESTINATION` there. Notification settings can fall back to app settings on platforms or versions without a dedicated destination. `openAppStoreDetails(...)` uses `androidPackageName` on Android and `iosAppId` on iOS.
+Navigation methods return an `AppNavigationResult`. `Presented(destination)` means the platform accepted the request, while `Failed(reason)` reports invalid input, unsupported destinations or sources, missing target apps, security denial, or presentation failures. iOS does not expose a system-wide settings destination, so `openSystemSettings()` returns `UNSUPPORTED_DESTINATION` there. Notification, speech recognition, and text-to-speech settings can fall back to app settings when a dedicated destination is unavailable. `openAppPermissionSettings()` may prefer vendor permission pages on Android before falling back to app settings. `openContent(...)` uses `ContentSource` metadata such as `mimeType` and `fileNameHint`. `openAppStoreDetails(...)` uses `androidPackageName` on Android and `iosAppId` on iOS.
 
 ## Share
 
@@ -442,9 +452,18 @@ val created = files.createFile(
     extension = "txt",
   )
 )
+
+val savedImage = files.saveImageToGallery(
+  ContentSource.Url(
+    url = "https://example.com/image.png",
+    mimeType = "image/png",
+    fileNameHint = "image.png",
+  )
+)
 ```
 
 `createFile` only creates or selects a writable target. Write content to the returned platform file with platform I/O APIs.
+`saveImageToGallery(...)` stores image content in the platform gallery or photos library. `SaveFileResult.Success(ref)` includes a stable `SavedFileRef.Uri` or `SavedFileRef.FilePath` when the platform exposes one; `ref` can be `null` after successful saves on platforms that do not expose a reliable URI or path.
 
 `PlatformFile` exposes common metadata and scoped access helpers:
 
@@ -486,7 +505,7 @@ The Android artifact declares the permissions required by toolkit features:
 
 - `ACCESS_NETWORK_STATE`
 
-Clipboard and share helpers use a `FileProvider` authority based on the consuming app id:
+Clipboard, content opening, and share helpers use a `FileProvider` authority based on the consuming app id:
 `${applicationId}.toolkit-clipboard`.
 
 ## Related Documentation
