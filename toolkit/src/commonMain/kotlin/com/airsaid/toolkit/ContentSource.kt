@@ -356,3 +356,15 @@ internal fun ContentFailureReason.toShareFailureReason(): ShareFailureReason {
     ContentFailureReason.WRITE_FAILED -> ShareFailureReason.FILE_WRITE_FAILED
   }
 }
+
+internal fun ContentFailureReason.toSaveFileFailureReason(): SaveFileFailureReason {
+  return when (this) {
+    ContentFailureReason.INVALID_SOURCE -> SaveFileFailureReason.INVALID_SOURCE
+    ContentFailureReason.UNSUPPORTED_SOURCE -> SaveFileFailureReason.UNSUPPORTED_SOURCE
+    ContentFailureReason.NOT_FOUND -> SaveFileFailureReason.FILE_NOT_FOUND
+    ContentFailureReason.ACCESS_DENIED -> SaveFileFailureReason.ACCESS_DENIED
+    ContentFailureReason.NETWORK_FAILED -> SaveFileFailureReason.NETWORK_FAILED
+    ContentFailureReason.TOO_LARGE -> SaveFileFailureReason.TOO_LARGE
+    ContentFailureReason.WRITE_FAILED -> SaveFileFailureReason.WRITE_FAILED
+  }
+}

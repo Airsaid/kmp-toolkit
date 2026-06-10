@@ -180,9 +180,7 @@ private object IosContentOpenResolver {
     return when (source) {
       is ContentSource.Bytes -> resolveBytes(source)
       is ContentSource.Url -> resolveUrl(source)
-      is ContentSource.FilePath -> resolveFilePath(source)
-      is ContentSource.Uri -> resolveUri(source)
-      is ContentSource.PlatformFile -> resolveFileUrl(source.file.url)
+      is ContentSource.File -> resolveFileUrl(source.file.url)
     }
   }
 
@@ -194,9 +192,9 @@ private object IosContentOpenResolver {
       ?: return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.PRESENTATION_FAILED)
     val extension = ShareMimeTypes.extensionFrom(
       source.mimeType,
-      source.fileNameHint?.substringAfterLast('.', missingDelimiterValue = "")?.ifBlank { "bin" } ?: "bin",
+      source.fileName?.substringAfterLast('.', missingDelimiterValue = "")?.ifBlank { "bin" } ?: "bin",
     )
-    val fileName = source.fileNameHint.sanitizeContentFileName(extension)
+    val fileName = source.fileName.sanitizeContentFileName(extension)
     val path = "${NSTemporaryDirectory()}/${NSUUID.UUID().UUIDString}_$fileName"
     val created = NSFileManager.defaultManager.createFileAtPath(path, data, null)
     if (!created) {
@@ -213,35 +211,6 @@ private object IosContentOpenResolver {
     val url = NSURL(string = rawUrl)
       ?: return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
     return when (url.scheme?.lowercase()) {
-      "http",
-      "https",
-      -> IosContentOpenResolveResult.Success(url)
-      else -> IosContentOpenResolveResult.Failed(AppNavigationFailureReason.UNSUPPORTED_SOURCE)
-    }
-  }
-
-  private fun resolveFilePath(source: ContentSource.FilePath): IosContentOpenResolveResult {
-    val rawPath = source.path.trim()
-    if (rawPath.isEmpty()) {
-      return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    }
-    val url = if (rawPath.startsWith("file://")) {
-      NSURL(string = rawPath)
-    } else {
-      NSURL.fileURLWithPath(rawPath)
-    } ?: return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    return resolveFileUrl(url)
-  }
-
-  private fun resolveUri(source: ContentSource.Uri): IosContentOpenResolveResult {
-    val rawUri = source.uri.trim()
-    if (rawUri.isEmpty()) {
-      return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    }
-    val url = NSURL(string = rawUri)
-      ?: return IosContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    return when (url.scheme?.lowercase()) {
-      "file" -> resolveFileUrl(url)
       "http",
       "https",
       -> IosContentOpenResolveResult.Success(url)

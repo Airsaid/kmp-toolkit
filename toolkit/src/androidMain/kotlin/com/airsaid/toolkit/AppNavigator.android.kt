@@ -460,9 +460,7 @@ private class AndroidContentOpenResolver(
     return when (source) {
       is ContentSource.Bytes -> resolveBytes(source)
       is ContentSource.Url -> resolveUrl(source)
-      is ContentSource.FilePath -> resolveFilePath(source)
-      is ContentSource.Uri -> resolveUri(source)
-      is ContentSource.PlatformFile -> resolvePlatformFile(source)
+      is ContentSource.File -> resolvePlatformFile(source)
     }
   }
 
@@ -474,7 +472,7 @@ private class AndroidContentOpenResolver(
       context = context,
       bytes = source.bytes,
       mimeType = source.mimeType,
-      fileNameHint = source.fileNameHint,
+      fileNameHint = source.fileName,
     ) ?: return AndroidContentOpenResolveResult.Failed(AppNavigationFailureReason.PRESENTATION_FAILED)
     return AndroidContentOpenResolveResult.Success(AndroidContentOpenPayload(uri, source.mimeType))
   }
@@ -495,49 +493,20 @@ private class AndroidContentOpenResolver(
     }
   }
 
-  private fun resolveFilePath(source: ContentSource.FilePath): AndroidContentOpenResolveResult {
-    val rawPath = source.path.trim()
-    if (rawPath.isEmpty()) {
-      return AndroidContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    }
-    val file = if (rawPath.startsWith("file://")) {
-      File(rawPath.toUri().path.orEmpty())
-    } else {
-      File(rawPath)
-    }
-    return resolveFile(file, source.mimeType, source.fileNameHint)
-  }
-
-  private fun resolveUri(source: ContentSource.Uri): AndroidContentOpenResolveResult {
-    val rawUri = source.uri.trim()
-    if (rawUri.isEmpty()) {
-      return AndroidContentOpenResolveResult.Failed(AppNavigationFailureReason.INVALID_INPUT)
-    }
-    val uri = rawUri.toUri()
-    return when (uri.scheme) {
-      "content" -> AndroidContentOpenResolveResult.Success(
-        AndroidContentOpenPayload(uri, source.mimeType ?: context.contentResolver.getType(uri)),
-      )
-      "file" -> resolveFile(
-        file = File(uri.path.orEmpty()),
+  private fun resolvePlatformFile(source: ContentSource.File): AndroidContentOpenResolveResult {
+    return when (val file = source.file.androidFile) {
+      is AndroidPlatformFile.FileWrapper -> resolveFile(
+        file = file.file,
         mimeType = source.mimeType,
-        fileNameHint = source.fileNameHint ?: uri.lastPathSegment,
+        fileNameHint = source.fileName,
       )
-      "http",
-      "https",
-      -> AndroidContentOpenResolveResult.Success(AndroidContentOpenPayload(uri, source.mimeType))
-      else -> AndroidContentOpenResolveResult.Failed(AppNavigationFailureReason.UNSUPPORTED_SOURCE)
+      is AndroidPlatformFile.UriWrapper -> AndroidContentOpenResolveResult.Success(
+        AndroidContentOpenPayload(
+          uri = file.uri,
+          mimeType = source.mimeType ?: context.contentResolver.getType(file.uri),
+        )
+      )
     }
-  }
-
-  private fun resolvePlatformFile(source: ContentSource.PlatformFile): AndroidContentOpenResolveResult {
-    val uri = source.file.uri
-    return AndroidContentOpenResolveResult.Success(
-      AndroidContentOpenPayload(
-        uri = uri,
-        mimeType = source.mimeType ?: context.contentResolver.getType(uri),
-      )
-    )
   }
 
   private fun resolveFile(

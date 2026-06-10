@@ -39,9 +39,9 @@ internal class FileToolkitImpl(
   }
 
   override suspend fun saveImageToGallery(source: ContentSource): SaveFileResult {
-    val resolved = when (val result = IosContentSourceResolver().resolve(source, ContentResolveOptions())) {
-      is ContentResolveResult.Success -> result.content
-      is ContentResolveResult.Failed -> return SaveFileResult.Failed(
+    val resolved = when (val result = ContentIOFactory.create().resolve(source, ContentResolveOptions())) {
+      is ContentReadResult.Success -> result.content
+      is ContentReadResult.Failed -> return SaveFileResult.Failed(
         reason = result.reason.toSaveFileFailureReason(),
         cause = result.cause,
       )
@@ -59,18 +59,6 @@ internal actual object FileToolkitFactory {
 
   actual fun create(): FileToolkit {
     return FileToolkitImpl(IosFilePicker())
-  }
-}
-
-private fun ContentResolveFailureReason.toSaveFileFailureReason(): SaveFileFailureReason {
-  return when (this) {
-    ContentResolveFailureReason.INVALID_SOURCE -> SaveFileFailureReason.INVALID_SOURCE
-    ContentResolveFailureReason.UNSUPPORTED_SOURCE -> SaveFileFailureReason.UNSUPPORTED_SOURCE
-    ContentResolveFailureReason.FILE_NOT_FOUND -> SaveFileFailureReason.FILE_NOT_FOUND
-    ContentResolveFailureReason.ACCESS_DENIED -> SaveFileFailureReason.ACCESS_DENIED
-    ContentResolveFailureReason.NETWORK_FAILED -> SaveFileFailureReason.NETWORK_FAILED
-    ContentResolveFailureReason.TOO_LARGE -> SaveFileFailureReason.TOO_LARGE
-    ContentResolveFailureReason.WRITE_FAILED -> SaveFileFailureReason.WRITE_FAILED
   }
 }
 
