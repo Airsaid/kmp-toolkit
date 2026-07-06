@@ -425,6 +425,17 @@ private object AndroidShareIntentBuilder {
 internal object ShareCachePolicy {
   const val MaxAgeMillis: Long = 24L * 60L * 60L * 1000L
 
+  fun createTargetFile(
+    directory: File,
+    fileName: String,
+  ): File {
+    val shareDirectory = File(directory, UUID.randomUUID().toString())
+    if (!shareDirectory.exists() && !shareDirectory.mkdirs()) {
+      throw IOException("Unable to create share cache directory.")
+    }
+    return File(shareDirectory, fileName)
+  }
+
   fun isWithinDirectory(file: File, directory: File): Boolean {
     return try {
       val directoryPath = directory.canonicalFile.path
@@ -441,6 +452,22 @@ internal object ShareCachePolicy {
     maxAgeMillis: Long = MaxAgeMillis,
   ): Boolean {
     return nowMillis - file.lastModified() > maxAgeMillis
+  }
+
+  fun deleteExpiredChildren(
+    directory: File,
+    nowMillis: Long,
+    maxAgeMillis: Long = MaxAgeMillis,
+  ) {
+    directory.listFiles()?.forEach { child ->
+      if (shouldDelete(child, nowMillis, maxAgeMillis)) {
+        if (child.isDirectory) {
+          child.deleteRecursively()
+        } else {
+          child.delete()
+        }
+      }
+    }
   }
 }
 
@@ -480,11 +507,11 @@ private object ShareFileStore {
   ): Uri? {
     return try {
       if (!file.exists() || !file.isFile || !file.canRead()) return null
-      cleanupExpiredFiles(context)
       val cacheDir = cacheDir(context)
       if (ShareCachePolicy.isWithinDirectory(file, cacheDir)) {
         buildFileUri(context, file)
       } else {
+        cleanupExpiredFiles(context)
         copyToCache(context, file, mimeType)
       }
     } catch (_: IOException) {
@@ -514,11 +541,7 @@ private object ShareFileStore {
   private fun cleanupExpiredFiles(context: Context) {
     val dir = cacheDir(context)
     val now = System.currentTimeMillis()
-    dir.listFiles()?.forEach { file ->
-      if (file.isFile && ShareCachePolicy.shouldDelete(file, now)) {
-        file.delete()
-      }
-    }
+    ShareCachePolicy.deleteExpiredChildren(dir, now)
   }
 
   private fun createTargetFile(
@@ -531,10 +554,7 @@ private object ShareFileStore {
       dir.mkdirs()
     }
     val safeHint = fileNameHint.sanitizeFileName(extension)
-    if (!safeHint.isNullOrBlank()) {
-      return File(dir, "${UUID.randomUUID()}_$safeHint")
-    }
-    return File.createTempFile("share_", ".$extension", dir)
+    return ShareCachePolicy.createTargetFile(dir, safeHint)
   }
 
   private fun cacheDir(context: Context): File {
