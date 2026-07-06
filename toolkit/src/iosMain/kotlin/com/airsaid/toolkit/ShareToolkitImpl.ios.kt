@@ -237,6 +237,9 @@ private fun ByteArray.toNSData(): NSData? {
 }
 
 private object IosShareFileStore {
+  private const val CACHE_DIR = "toolkit_share"
+
+  @OptIn(ExperimentalForeignApi::class)
   fun writeBytes(
     bytes: ByteArray,
     mimeType: String?,
@@ -248,7 +251,16 @@ private object IosShareFileStore {
       fileNameHint?.substringAfterLast('.', missingDelimiterValue = "")?.ifBlank { "bin" } ?: "bin",
     )
     val fileName = fileNameHint.sanitizeFileName(extension)
-    val path = "${NSTemporaryDirectory()}/${NSUUID.UUID().UUIDString}_$fileName"
+    val root = NSTemporaryDirectory().trimEnd('/')
+    val directory = "$root/$CACHE_DIR/${NSUUID.UUID().UUIDString}"
+    val createdDirectory = NSFileManager.defaultManager.createDirectoryAtPath(
+      path = directory,
+      withIntermediateDirectories = true,
+      attributes = null,
+      error = null,
+    )
+    if (!createdDirectory) return null
+    val path = "$directory/$fileName"
     val created = NSFileManager.defaultManager.createFileAtPath(path, data, null)
     if (!created) return null
     return NSURL.fileURLWithPath(path)
