@@ -9,6 +9,17 @@ import kotlin.test.assertTrue
 class ClipboardSnapshotTrackerTest {
 
   @Test
+  fun updateReturnsFirstSnapshotWhenTrackerHasNoInitialSnapshot() {
+    val snapshot = ClipboardSnapshot(emptyList())
+    val tracker = ClipboardSnapshotTracker()
+
+    val result = tracker.update(snapshot)
+
+    assertEquals(snapshot, result)
+    assertNull(tracker.update(snapshot))
+  }
+
+  @Test
   fun updateReturnsNullWhenSnapshotUnchanged() {
     val snapshot = ClipboardSnapshot(
       contents = listOf(ClipboardContent.Text("hello")),

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -38,9 +39,8 @@ internal class ClipboardToolkitImpl(
   private val clipboardManager =
     context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-  private val initialSnapshot = readSnapshot()
-  private val tracker = ClipboardSnapshotTracker(initialSnapshot)
-  private val snapshotState = MutableStateFlow(initialSnapshot)
+  private val tracker = ClipboardSnapshotTracker()
+  private val snapshotState = MutableStateFlow<ClipboardSnapshot?>(null)
   private val lock = Any()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
@@ -53,6 +53,7 @@ internal class ClipboardToolkitImpl(
     return snapshotState
       .onStart { onObserverStart() }
       .onCompletion { onObserverStop() }
+      .filterNotNull()
       .conflate()
       .distinctUntilChanged()
   }
@@ -366,7 +367,7 @@ internal class ClipboardToolkitImpl(
         val index = cursor.getColumnIndex(OpenableColumns.SIZE)
         if (index == -1 || cursor.isNull(index)) null else cursor.getLong(index)
       }
-    } catch (_: SecurityException) {
+    } catch (_: RuntimeException) {
       null
     }
   }

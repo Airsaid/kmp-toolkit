@@ -271,10 +271,10 @@ internal expect object ClipboardToolkitFactory {
 }
 
 internal class ClipboardSnapshotTracker(
-  initialSnapshot: ClipboardSnapshot,
+  initialSnapshot: ClipboardSnapshot? = null,
 ) {
 
-  private var lastSnapshot: ClipboardSnapshot = initialSnapshot
+  private var lastSnapshot: ClipboardSnapshot? = initialSnapshot
 
   fun update(newSnapshot: ClipboardSnapshot): ClipboardSnapshot? {
     if (newSnapshot == lastSnapshot) return null
